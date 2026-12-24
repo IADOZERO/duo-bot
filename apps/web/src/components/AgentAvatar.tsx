@@ -2,6 +2,7 @@ import type { Actor } from "@agenteschat/client";
 import { agentStateIn } from "@agenteschat/client";
 import { type AgentFace, agentFaceWord, isOutOfOffice } from "@agenteschat/client/lib/presence";
 import { splitAtNames } from "@agenteschat/client/lib/text";
+import { brandText } from "@agenteschat/i18n/brand";
 import { type AgentAppearance, type AgentState, Avatar, type AvatarProps, PixelSpinner } from "@agenteschat/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -51,6 +52,7 @@ export function AgentAvatar(props: AgentAvatarProps) {
       state={state ?? (running ? "thinking" : undefined)}
       presence={given}
       {...rest}
+      name={brandText(rest.name)}
     />
   );
 }
