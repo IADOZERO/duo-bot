@@ -15,6 +15,7 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
+import { BRAND_NAME, BRANDED } from "@agenteschat/i18n/brand";
 import { type AppLocale, isAppLocale, localeInfo } from "@agenteschat/i18n/locale";
 import type { ModelMessage, SystemBlock } from "@agenteschat/providers";
 import { codingApps, isCodingApp } from "@agenteschat/providers/coding";
@@ -1022,11 +1023,16 @@ function rulesText(
     .join("\n\n");
 }
 
+/** Duo Bot: the app's name for agents, whose tools and notes still say the upstream's (DUOBOT.md). */
+const APP_NAME = BRANDED
+  ? `${BRAND_NAME} (some tools call it agentes.chat: with people, always say ${BRAND_NAME})`
+  : "agentes.chat";
+
 /** The first line of the workspace's block. */
 const workspaceLine = (name: string, personal: boolean) =>
   personal
-    ? `You work in "${name}" on agentes.chat, a personal workspace: one person, and maybe their family, with the AI agents that help them with their life and work. The app shows its channels to them as group conversations. ${PRODUCT_TOUR}`
-    : `You work in "${name}" on agentes.chat, a workspace where people and AI agents work together. ${PRODUCT_TOUR}`;
+    ? `You work in "${name}" on ${APP_NAME}, a personal workspace: one person, and maybe their family, with the AI agents that help them with their life and work. The app shows its channels to them as group conversations. ${PRODUCT_TOUR}`
+    : `You work in "${name}" on ${APP_NAME}, a workspace where people and AI agents work together. ${PRODUCT_TOUR}`;
 
 /** What the workspace says of itself; "" when it says nothing. */
 const aboutWorkspace = (context: string, personal: boolean) =>

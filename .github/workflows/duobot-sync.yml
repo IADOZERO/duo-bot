@@ -1,0 +1,120 @@
+# Duo Bot: brings agentes.chat's main in, once a week or by hand, as a pull request to dev (DUOBOT.md). The pull
+# request is what runs the tests (duobot-image.yml); nothing here merges it. A conflict becomes an issue.
+#
+# DUOBOT_SYNC_TOKEN: a fine-grained token for this repository alone (Contents, Pull requests and Workflows: read and
+# write). The run's own GITHUB_TOKEN can't push a change to .github/workflows, which nearly every merge brings, and a
+# pull request it opens starts no checks.
+name: Duo Bot sync
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: duobot-sync
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  UPSTREAM: https://github.com/agentes-chat/agentes-chat.git
+  BRANCH: sync/upstream
+  CONFLICT: "Sync with agentes.chat: conflict to solve"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # The upstream's own workflows publish its images and apps. They are turned off here, not edited, and a merge may
+      # bring a new one.
+      - name: Turn off the upstream's workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/actions/workflows" --paginate \
+            --jq '.workflows[] | select(.state == "active" and (.path | startswith(".github/workflows/")) and (.path | startswith(".github/workflows/duobot-") | not)) | "\(.id) \(.path)"' |
+            while read -r id path; do gh api -X PUT "repos/$GH_REPO/actions/workflows/$id/disable" && echo "off: $path"; done
+      - name: Token
+        env:
+          TOKEN: ${{ secrets.DUOBOT_SYNC_TOKEN }}
+        run: test -n "$TOKEN" || { echo "::error::Set the DUOBOT_SYNC_TOKEN secret (see the top of this file)"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          filter: blob:none
+          token: ${{ secrets.DUOBOT_SYNC_TOKEN }}
+      - name: Merge
+        id: merge
+        run: |
+          git config user.name "duobot-sync"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet --no-tags "$UPSTREAM" main
+          up=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$up" HEAD; then
+            echo "dev already has ${up:0:10}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "result=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          before=$(git rev-parse HEAD)
+          {
+            echo "Merges agentes.chat's \`main\` at [\`${up:0:10}\`](https://github.com/agentes-chat/agentes-chat/commit/$up): $(git rev-list --count --no-merges "$before..$up") commits."
+            echo
+            echo "**Merge it with a merge commit, never squash**: a squash loses the shared history and every later sync conflicts."
+            echo
+            echo "### New database migrations"
+            git diff --name-only --diff-filter=A "$before...$up" -- 'packages/db/migrations/*.sql' | sed 's/^/- /' | grep . || echo "- none"
+            echo
+            echo "### Changed license terms (read them before merging)"
+            git diff --name-only "$before...$up" -- LICENSE NOTICE TRADEMARKS.md COMMERCIAL.md | sed 's/^/- /' | grep . || echo "- none"
+            echo
+            echo "### New workflows (turned off by the next sync)"
+            git diff --name-only --diff-filter=A "$before...$up" -- .github/workflows | sed 's/^/- /' | grep . || echo "- none"
+          } > "$RUNNER_TEMP/body.md"
+          git switch -q -C "$BRANCH"
+          if git merge --no-edit -m "chore: merge agentes.chat ${up:0:10}" "$up"; then
+            git push --force origin "$BRANCH"
+            echo "result=merged" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo
+              echo "### Files in conflict"
+              git diff --name-only --diff-filter=U | sed 's/^/- /'
+              echo
+              echo "DUOBOT.md says what each of our changes is for and how to solve this by hand."
+            } >> "$RUNNER_TEMP/body.md"
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pull request
+        if: steps.merge.outputs.result == 'merged'
+        env:
+          GH_TOKEN: ${{ secrets.DUOBOT_SYNC_TOKEN }}
+        run: |
+          title="chore: sync with agentes.chat ($(date -u +%Y-%m-%d))"
+          pr=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --base dev --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - name: Conflict issue
+        if: steps.merge.outputs.result == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(gh issue list --state open --json number,title --jq "map(select(.title == env.CONFLICT))[0].number // empty")
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue create --title "$CONFLICT" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          exit 1

@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./pt-BR": "./src/pt-BR.ts",
     "./en": "./src/en.ts",
+    "./brand": "./src/brand.ts",
     "./locale": "./src/locale.ts",
     "./everyone": "./src/everyone.ts",
     "./load": "./src/load.ts",

@@ -4,6 +4,7 @@
  * language is a JSON file in `locales/`, filled by `bun run i18n:apply`, and falls back to English per key.
  * Apps load one language at a time through `@agenteschat/i18n/load`; this module holds them all (tests, tools).
  */
+import { brandTree } from "./brand";
 import { en } from "./en";
 import type { AppLocale } from "./locale";
 import de from "./locales/de.json";
@@ -26,7 +27,7 @@ export { fillPluralGaps, type LocaleStrings } from "./plurals";
 export { ptBR } from "./pt-BR";
 
 /** Every language's strings as written. */
-export const STRINGS: Record<AppLocale, LocaleStrings> = {
+export const STRINGS: Record<AppLocale, LocaleStrings> = /* @__PURE__ */ brandTree({
   en,
   "pt-BR": ptBR,
   es,
@@ -41,7 +42,7 @@ export const STRINGS: Record<AppLocale, LocaleStrings> = {
   tr,
   pl,
   ru,
-};
+});
 
 /** i18next resources for every language at once, one namespace (`translation`), plural gaps filled. */
 export const resources = /* @__PURE__ */ Object.fromEntries(

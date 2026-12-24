@@ -1,5 +1,7 @@
+import { BRANDED } from "@agenteschat/i18n/brand";
 import { type CSSProperties, useId } from "react";
 import { bodyPath, eyeShapes, type SkyPair } from "../agent/engine.js";
+import { DuoLogo, DuoMark } from "../brand/duo-bot";
 import { cx } from "../cx";
 import { ditherUrl } from "../sky/dither";
 
@@ -27,6 +29,7 @@ export function LogoMark({
   sky?: SkyPair;
 }) {
   const clip = `ac-logo-${useId().replace(/[^\w-]/g, "")}`;
+  if (BRANDED) return <DuoMark size={size} className={className} label={label} />;
   return (
     <svg
       viewBox="0 0 32 32"
@@ -77,6 +80,7 @@ export interface LogoProps {
 /** "agentes" logo: mark + wordmark in Funnel Display light (".chat" in Doto). Accessible name "agentes" (or "agentes.chat" expanded). */
 export function Logo({ variant = "main", mono, compact, size = 24, className, style }: LogoProps) {
   const expanded = variant === "expanded";
+  if (BRANDED) return <DuoLogo mono={mono} compact={compact} size={size} className={className} style={style} />;
   return (
     <span
       className={cx("ac-logo", mono && "ac-logo--mono", compact && "ac-logo--compact", className)}
